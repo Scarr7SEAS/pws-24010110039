@@ -65,3 +65,42 @@ php artisan key:generate
 # Sesuaikan konfigurasi database di .env (webservice-laravel)
 php artisan migrate:fresh --seed
 php artisan serve
+```
+
+---
+
+# Tugas 3 — Autentikasi JWT, Hak Akses Berbasis Peran, dan Restore
+
+## Tabel Hak Akses Endpoint
+
+| Endpoint | Tanpa Token | `user` | `operator` | `admin` |
+|---|---|---|---|---|
+| `GET` semua endpoint `provinces`, `cities`, `districts` (termasuk route berjenjang) | `401` | `200` | `200` | `200` |
+| `POST`, `PUT`, `PATCH`, `DELETE /api/provinces` | `401` | `403` | `403` | Diizinkan |
+| `POST`, `PUT`, `PATCH`, `DELETE /api/cities` dan `/api/districts` | `401` | `403` | Diizinkan | Diizinkan |
+| `POST /api/cities/{id}/restore` dan `/api/districts/{id}/restore` | `401` | `403` | `403` | Diizinkan |
+
+## Contoh Respons Restore
+
+### Berhasil (`200 OK`) — `POST /api/cities/5/restore`
+
+```json
+{
+    "data": {
+        "id": 5,
+        "province_id": 3,
+        "code": "99.99",
+        "name": "Kota Uji",
+        "created_at": "2026-12-24T09:10:00.000000Z",
+        "updated_at": "2026-12-24T09:10:30.000000Z"
+    }
+}
+```
+
+### Ditolak karena Induk Terhapus (`409 Conflict`) — `POST /api/cities/{id}/restore`
+
+```json
+{
+    "message": "Province is deleted."
+}
+```
