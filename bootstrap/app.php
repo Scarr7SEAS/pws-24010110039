@@ -1,4 +1,6 @@
 <?php
+
+use App\Http\Middleware\LogApiRequest;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -7,6 +9,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tymon\JWTAuth\Exceptions\JWTException;
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
@@ -19,11 +22,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(
             fn (Request $request) => $request->is('api/*') ? null : '/login'
         );
+
+        // Catat setiap request ke /api, termasuk endpoint yang tidak ada
+        $middleware->append(LogApiRequest::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
         // Error 4xx di /api: pesan singkat, tanpa nama class atau stack trace
         $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
             if ($request->is('api/*')) {
@@ -32,6 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     $e instanceof NotFoundHttpException => 'Endpoint not found.',
                     default => $e->getMessage(),
                 };
+
                 return response()->json(
                     ['message' => $message],
                     $e->getStatusCode(),
@@ -39,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 );
             }
         });
+
         // Token tidak ada, rusak, kedaluwarsa, atau sudah di-blacklist -> 401
         $exceptions->dontReport(JWTException::class);
         $exceptions->render(function (JWTException $e, Request $request) {
